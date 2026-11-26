@@ -128,7 +128,13 @@ Sheets. Pro nahrání je v `.env` nutné nastavit
 
 ## Výstupní CSV
 
-Výsledný soubor obsahuje všechny původní sloupce z bankovního výpisu a navíc:
+Každý výstup začíná **stejným vedoucím blokem sloupců** bez ohledu na banku
+(Fio / Raiffeisen / pokladna) – kanonické `Datum`, `Objem`, `Měna`, `VS`,
+`Název protiúčtu`, `Poznámka`, pak sloupce doplněné pipeline a nakonec
+`Firma`, `Radek`. Kanonické hodnoty se naplní i z bankovně specifických názvů
+(např. Raiffeisen `Datum provedení` → `Datum`, `Zaúčtovaná částka` → `Objem`).
+Původní sloupce z výpisu zůstávají beze změny **za** tímto blokem (audit), takže
+se ocas souboru zdroj od zdroje liší. Doplněné sloupce:
 
 | Sloupec                         | Popis                                                                                                                                                           |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |

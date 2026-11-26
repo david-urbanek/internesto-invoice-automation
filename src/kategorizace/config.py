@@ -211,7 +211,8 @@ KATEGORIE = [
                        "Drackova Michaela",
                        "Velebova Barbora", "Cortes Miranda Arasaia Desibeth",
                        "Kantorova Zuzana", "Soukop Samuel", "Moravcikova Michaela",
-                       "Pekova Gabriela", "Ducka Liliana"],
+                       "Pekova Gabriela", "Ducka Liliana",
+                       "Hoskova Eva"],
         "protiucty": ["354003954", "6015-229761", "115-1648560267", "3055051183",
                       "3799998003", "129886578",
                       # doplněno z analýzy schválených výpisů leden–květen 2026
@@ -825,6 +826,17 @@ KATEGORIE_PRIJMOVE = [
 # zůstane (důvod je vždy v Poznámce). Rozhodnutí uživatele 10/2026.
 KATEGORIE_PREZIJI_INTERNI_PREVOD: set[str] = {"Snídaně Výdaj", "Snídaně Příjem", "Prostory Příjem"}
 
+# Štítky kategorií se směrovým protějškem (příjem ↔ výdaj). Když ruční štítek
+# ukáže na variantu, která na daném výpisu NENÍ povolená (uzavřený seznam účtu /
+# složka Prijmove|Vydajove), použije se místo ní protějšek, pokud povolený je.
+# Bez toho by se štítek "snidane" (→ "Snídaně Výdaj") na příjmovém účtu zahodil
+# (mimo nabídku Nesty Příjmového) a protiúčet by transakci přepsal na "Převod".
+# Allowlist účtu se tím NEMĚNÍ – jen se vybere správná směrová varianta.
+STITEK_SMEROVY_PROTEJSEK: dict[str, str] = {
+    "Snídaně Výdaj": "Snídaně Příjem",
+    "Snídaně Příjem": "Snídaně Výdaj",
+}
+
 # ---------------------------------------------------------------------------
 # Přepis kategorie 'Jídlo' podle karty (sloupec "Provedl") – účet Nesty Ostatní
 # ---------------------------------------------------------------------------
@@ -885,14 +897,18 @@ OMEZENE_KATEGORIE_PODLE_UCTU: dict[str, dict] = {
         # musí být PŘED "2201422348" – "casa prijmovy" je podřetězec
         # "casa prijmovy eur", jinak by CZK záznam EUR soubor předběhl.
         "klicove_slovo": "casa prijmovy eur",
-        "kategorie": ["Ostatní ubytování EUR", "Airbnb", "Úrok", "Vratka", "Převod"],
+        # Airbnb odebráno (11/2026, rozhodnutí uživatele): Airbnb výplaty se
+        # slévají do výchozí "Ostatní ubytování EUR" jako vše ostatní.
+        "kategorie": ["Ostatní ubytování EUR", "Úrok", "Vratka", "Převod"],
         "vychozi": "Ostatní ubytování EUR",
     },
     "2201422348": {  # Casa Libre s.r.o. | Příjmový 1 CZK (Fio)
         "klicove_slovo": "casa prijmovy",
         # "Mamka nájem" povoleno navíc (08/2026): deterministická platba
         # od Michaely Dančové (protiúčet 1751450015) – viz KATEGORIE_PRIJMOVE.
-        "kategorie": ["Ostatní ubytování CZK", "Airbnb", "Úrok", "Vratka", "Převod", "Mamka nájem"],
+        # Airbnb odebráno (11/2026, rozhodnutí uživatele): Airbnb výplaty se
+        # slévají do výchozí "Ostatní ubytování CZK" jako vše ostatní.
+        "kategorie": ["Ostatní ubytování CZK", "Úrok", "Vratka", "Převod", "Mamka nájem"],
         "vychozi": "Ostatní ubytování CZK",
     },
     "2301240402": {  # Nesty Services s.r.o. | Příjmový 1 CZK (Fio)
@@ -921,6 +937,11 @@ OMEZENE_KATEGORIE_PODLE_UCTU: dict[str, dict] = {
         # chytalo i "Nesty Ostatní", který uzavřený seznam mít nesmí.
         "klicove_slovo": "rd ostatni",
         "kategorie": ["Benzín", "Výdaje majitele", "Úrok", "Vratka", "Převod"],
+        # Rozhodnutí uživatele (11/2026): na tomto účtu je každý karetní nákup
+        # mimo tankování osobní výdaj majitele (viz popis "Výdaje majitele").
+        # "vychozi" přepíše na "Výdaje majitele" vše, co skončí mimo povolený
+        # seznam (Neurčeno / zbytkové chyby) a není "Převod".
+        "vychozi": "Výdaje majitele",
     },
     "POKLADNA_HOTOVOST": {  # hotovostní pokladna – bez čísla účtu
         "klicove_slovo": "pokladna",

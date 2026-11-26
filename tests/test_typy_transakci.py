@@ -7,7 +7,12 @@ import unittest
 from openpyxl import Workbook
 
 from kategorizace.ai import kategorizuj_transakce
-from kategorizace.config import KATEGORIE, KATEGORIE_PRIJMOVE, MAPOVANI_NA_FORMULAR
+from kategorizace.config import (
+    KATEGORIE,
+    KATEGORIE_PRIJMOVE,
+    MAPOVANI_NA_FORMULAR,
+    OMEZENE_KATEGORIE_PODLE_UCTU,
+)
 from kategorizace.deterministika import aplikuj_deterministickou_kategorizaci
 from kategorizace.io import nacti_xlsx
 from kategorizace.prepisy import (
@@ -237,6 +242,22 @@ class TransactionValueTypeTests(unittest.TestCase):
         }]
         aplikuj_interni_prevod(ai)
         self.assertEqual(ai[0]["Kategorie"], "Převod")
+
+    def test_snidane_label_on_income_account_maps_to_income_variant(self):
+        # Ruční štítek "snidane" se přes ALIASY překládá na "Snídaně Výdaj",
+        # jenže Nesty Příjmový má v uzavřeném seznamu jen příjmovou variantu
+        # "Snídaně Příjem". Bez směrového protějšku se štítek zahodil a protiúčet
+        # 2200973033 (firemní) ho přepsal na "Převod" (nahlášená regrese).
+        allow = OMEZENE_KATEGORIE_PODLE_UCTU["2301240402"]["kategorie"]
+        self.assertNotIn("Snídaně Výdaj", allow)  # allowlist Nesty se nemění
+        self.assertIn("Snídaně Příjem", allow)
+
+        for pozn in ("snidane", "Snídaně"):
+            rows = [{"Poznámka": pozn, "Číslo protiúčtu": "2200973033", "Objem": "500"}]
+            aplikuj_deterministickou_kategorizaci(rows, allow)
+            self.assertEqual(rows[0].get("Kategorie"), "Snídaně Příjem")
+            aplikuj_interni_prevod(rows)
+            self.assertEqual(rows[0].get("Kategorie"), "Snídaně Příjem")
 
 
 if __name__ == "__main__":

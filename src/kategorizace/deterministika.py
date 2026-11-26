@@ -34,6 +34,7 @@ from .config import (
     KATEGORIE,
     KATEGORIE_PRIJMOVE,
     SPLATKY_UVERU,
+    STITEK_SMEROVY_PROTEJSEK,
     UCET_VZDY_KATEGORIE,
     VZDY_TEXT_KATEGORIE,
 )
@@ -90,6 +91,13 @@ def aplikuj_deterministickou_kategorizaci(
 
         stitek = (t.get("Poznámka") or "").strip().casefold()
         kategorie = podle_stitku.get(stitek) if stitek else None
+        # Když štítek ukazuje na směrovou variantu, která na tomhle výpisu není
+        # povolená (např. "snidane" → "Snídaně Výdaj" na příjmovém účtu), použij
+        # povolený protějšek ("Snídaně Příjem"), ať se ruční štítek nezahodí.
+        if kategorie and not povolena(kategorie):
+            protejsek = STITEK_SMEROVY_PROTEJSEK.get(kategorie)
+            if protejsek and povolena(protejsek):
+                kategorie = protejsek
         if kategorie and povolena(kategorie):
             t["Kategorie"] = kategorie
             t["Jistota kategorie"] = 100

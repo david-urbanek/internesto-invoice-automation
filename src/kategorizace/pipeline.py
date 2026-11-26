@@ -33,6 +33,24 @@ from .prepisy import (
 )
 
 
+# Kanonický společný prefix – KAŽDÝ výstup začíná těmito sloupci ve stejném
+# pořadí, bez ohledu na banku (Fio / Raiffeisen / Pokladna). Hodnoty se při
+# zápisu doplní z bankovně specifických názvů (PREFIX_ZDROJE); původní sloupce
+# zůstávají za formulářovými sloupci (audit). Standardizace je čistě výstupní –
+# nemění vstup do kategorizace.
+SPOLECNY_PREFIX = ["Datum", "Objem", "Měna", "VS", "Název protiúčtu", "Poznámka"]
+
+# Pro kanonický sloupec alternativní zdrojové názvy, když kanonický ve výpisu
+# chybí (Raiffeisen: "Datum provedení"/"Zaúčtovaná částka"). Fio už kanonické
+# názvy má nativně, Pokladnu srovná ALIASY_SLOUPCU_CSV v io.nacti_csv.
+PREFIX_ZDROJE = {
+    "Datum": ["Datum provedení", "Datum zaúčtování", "Datum platby"],
+    "Objem": ["Zaúčtovaná částka", "Příjem/Výdej"],
+    "Měna": ["Měna účtu"],
+    "VS": ["VS dokladu"],
+    "Poznámka": ["Popis"],
+}
+
 # Sloupce, které pipeline dopočítá – pevné pořadí v CSV bez ohledu na to,
 # v jakém pořadí je která vrstva (deterministika/AI) reálně naplnila.
 VYSTUPNI_SLOUPCE = [
@@ -43,15 +61,29 @@ VYSTUPNI_SLOUPCE = [
 FORMULAROVE_SLOUPCE = ["Firma", "Radek"]
 
 
+def _doplnit_kanonicke_sloupce(transakce: list[dict]) -> None:
+    """Naplní SPOLECNY_PREFIX na každém řádku z PREFIX_ZDROJE, když kanonický
+    sloupec chybí nebo je prázdný. Mutuje řádky těsně před zápisem (po
+    kategorizaci), aby každý výstup měl stejný vedoucí blok sloupců."""
+    for t in transakce:
+        for kanon, zdroje in PREFIX_ZDROJE.items():
+            if t.get(kanon):
+                continue
+            for zdroj in zdroje:
+                if t.get(zdroj):
+                    t[kanon] = t[zdroj]
+                    break
+        for kanon in SPOLECNY_PREFIX:
+            t.setdefault(kanon, "")
+
+
 def _serad_sloupce(radek: dict) -> list[str]:
-    """Původní sloupce z výpisu beze změny, pak VYSTUPNI_SLOUPCE, pak FORMULAROVE_SLOUPCE."""
-    special = set(VYSTUPNI_SLOUPCE) | set(FORMULAROVE_SLOUPCE)
-    puvodni = [k for k in radek if k not in special]
-    return (
-        puvodni
-        + [k for k in VYSTUPNI_SLOUPCE if k in radek]
-        + [k for k in FORMULAROVE_SLOUPCE if k in radek]
-    )
+    """Pevný prefix + výstupní + formulářové sloupce (identické v každém
+    souboru), pak původní sloupce z výpisu beze změny (audit)."""
+    pevne = SPOLECNY_PREFIX + VYSTUPNI_SLOUPCE + FORMULAROVE_SLOUPCE
+    pevne_set = set(pevne)
+    zbytek = [k for k in radek if k not in pevne_set]
+    return pevne + zbytek
 
 
 def zpracuj_job_core(
@@ -100,6 +132,7 @@ def zpracuj_job_core(
     for t in transakce:
         t.setdefault("Chyba v kategorii", "")
         t.setdefault("Špatně zvolená faktura", "")
+    _doplnit_kanonicke_sloupce(transakce)
     os.makedirs(os.path.dirname(job["vystup"]), exist_ok=True)
     uloz_csv(job["vystup"], transakce, _serad_sloupce(transakce[0]))
     return {"transakce": len(transakce), "faktury": len(faktury), "prazdny": False}

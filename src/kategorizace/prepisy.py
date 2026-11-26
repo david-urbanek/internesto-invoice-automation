@@ -241,12 +241,12 @@ def aplikuj_vychozi_kategorii_ucet(
 ) -> list[dict]:
     """
     Na účtech s definovaným "vychozi" v OMEZENE_KATEGORIE_PODLE_UCTU
-    (rozhodnutí uživatele 08/2026: Casa a Nesty Příjmový nemají historicky
-    žádný jiný příjem než ubytování mimo OTA kanály) přepíše kategorii na
-    tuhle výchozí hodnotu u KAŽDÉ transakce, jejíž finální kategorie není
-    "Převod" – bez ohledu na to, co k ní AI nebo dřívější přepisy došly
-    (Neurčeno mimo uzavřený seznam, chybně odhadnutá jiná příjmová
-    kategorie…). Musí běžet AŽ PO všech ostatních přepisech (hlavně
+    (příjmové Casa a Nesty Příjmový – historicky jen ubytování mimo OTA
+    kanály; výdajový RD Ostatní – historicky jen osobní výdaje majitele)
+    přepíše kategorii na tuhle výchozí hodnotu u KAŽDÉ transakce, jejíž
+    finální kategorie není "Převod" – bez ohledu na to, co k ní AI nebo
+    dřívější přepisy došly (Neurčeno mimo uzavřený seznam, chybně odhadnutá
+    jiná kategorie…). Musí běžet AŽ PO všech ostatních přepisech (hlavně
     aplikuj_interni_prevod), jinak by přepsal i skutečné interní převody.
     """
     for klic, zaznam in OMEZENE_KATEGORIE_PODLE_UCTU.items():
@@ -273,8 +273,8 @@ def aplikuj_vychozi_kategorii_ucet(
             t["Kategorie"] = vychozi
             t["Poznamka"] = (
                 f"{puvodni_poznamka} Přepsáno z '{kategorie}' na výchozí kategorii "
-                f"'{vychozi}' – na tomto účtu je to jediná příjmová kategorie pro "
-                f"vše, co není Převod."
+                f"'{vychozi}' – na tomto účtu je to výchozí kategorie pro vše, co "
+                f"není Převod."
             ).strip()
         break
 

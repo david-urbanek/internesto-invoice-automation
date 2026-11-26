@@ -31,19 +31,24 @@ Pokladna → Pokladna                                       (1)
 
 To je ~7 souborů za měsíc, tedy **~84 CSV za rok**, ne 48.
 
-**Hlavičky se liší soubor od souboru.** `uloz_csv()` bere sloupce z prvního
-řádku dat (`pipeline.py:74`), takže:
+**Vedoucí blok hlavičky je od 11/2026 standardizovaný** (`_serad_sloupce` +
+`_doplnit_kanonicke_sloupce`, `pipeline.py`). Každý výstup začíná stejnými
+sloupci ve stejném pořadí: `Datum`, `Objem`, `Měna`, `VS`, `Název protiúčtu`,
+`Poznámka`, pak `VYSTUPNI_SLOUPCE` (`Kategorie`, `Jistota kategorie`, …) a
+`Firma`, `Radek`. Kanonické hodnoty se naplní i z bankovně specifických názvů
+(Raiffeisen `Datum provedení` → `Datum`, `Zaúčtovaná částka` → `Objem`;
+pokladna přes `ALIASY_SLOUPCU_CSV`).
 
-- Fio výpisy: ~24 sloupců (`ID operace`, `Datum`, `Objem`, `Měna`, `Protiúčet`, …)
-- Pokladna: úplně jiné schéma (`Číslo`, `Č. dokladu`, `Popis`, `Datum platby`,
-  `Příjem/Výdej`, …) a **jeden sloupec má prázdný název** (je v něm měna)
-- Názvy mají navíc mezery navíc (`"ID operace "`, `" Datum  "`)
+**Liší se jen ocas** – původní sloupce z výpisu za vedoucím blokem (audit):
 
-Společné napříč všemi soubory jsou jen: `Datum`, `Objem`, `Poznámka`,
-`Kategorie`, `Jistota`, `Faktura`, `Parovani`.
+- Fio výpisy: ~24 sloupců (`ID operace`, `Protiúčet`, `Zpráva pro příjemce`, …)
+- Pokladna: jiné schéma (`Číslo`, `Č. dokladu`, `Datum platby`, …) a **jeden
+  sloupec má prázdný název** (je v něm měna)
+- Raiffeisen: `Datum provedení`, `Datum zaúčtování`, `Zaúčtovaná částka`, `KS`, …
 
-> **Důsledek:** slévání do jednoho listu musí sloupce normalizovat podle
-> **jména**, ne podle pozice. Jinak se Pokladna posype.
+> **Důsledek:** vedoucí blok je spolehlivý napříč bankami. Slévání do jednoho
+> listu stejně normalizuje sloupce podle **jména**, ne podle pozice (ocas se
+> zdroj od zdroje liší). Jinak se Pokladna posype.
 
 ### Formulář
 
