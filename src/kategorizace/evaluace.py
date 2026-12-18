@@ -49,6 +49,7 @@ from .prepisy import (
     aplikuj_pradlo_pokladna,
     aplikuj_prevod_zpetna_platba,
     aplikuj_telefony_nejvyssi_castka,
+    aplikuj_urok_rb_rd,
     aplikuj_vychozi_kategorii_ucet,
     aplikuj_vzdy_dodavatel,
     omezene_kategorie_pro_soubor,
@@ -209,6 +210,7 @@ def vyhodnot_vypis(cesta: str, mesic: str, client: genai.Client) -> dict:
     vysledek["det"] = sum(1 for t in transakce if t.get("Kategorie"))
     kategorizuj_transakce(transakce, [], client, firma_index=None, omezene_kategorie=omezene)
     aplikuj_interni_prevod(transakce)
+    aplikuj_urok_rb_rd(transakce, nazev)
     aplikuj_kotlarska_pronajem_bytu(transakce, nazev, firma)
     aplikuj_prostory_nesty_prijmovy(transakce, nazev, firma)
     aplikuj_jidlo_podle_provedl(transakce, nazev, firma)

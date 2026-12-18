@@ -19,7 +19,9 @@ from kategorizace.prepisy import (
     aplikuj_interni_prevod,
     aplikuj_jmena_pokladna,
     aplikuj_prostory_nesty_prijmovy,
+    aplikuj_urok_rb_rd,
     aplikuj_vzdy_dodavatel,
+    omezene_kategorie_pro_soubor,
 )
 
 
@@ -137,7 +139,7 @@ class TransactionValueTypeTests(unittest.TestCase):
             [r["Kategorie"] for r in rows],
             ["Prostory Příjem", "Převod", "Ostatní ubytování CZK", "Převod"],
         )
-        self.assertEqual(MAPOVANI_NA_FORMULAR["Prostory Příjem"], "P4")
+        self.assertEqual(MAPOVANI_NA_FORMULAR["Prostory Příjem"], "P19")
 
     def test_prostory_nesty_skips_other_accounts(self):
         rows = [{"Protiúčet": "2901813198", "Objem": "24200",
@@ -169,6 +171,54 @@ class TransactionValueTypeTests(unittest.TestCase):
                 self.assertEqual(rows[0].get("Kategorie"), kategorie)
                 self.assertEqual(MAPOVANI_NA_FORMULAR[kategorie], radek)
 
+    def test_pojisteni_nemovitosti_has_own_category_and_row(self):
+        # Rozhodnutí uživatele (12/2026): pojištění nemovitostí (Direct
+        # pojišťovna, objekty A43/B53) dostalo vlastní kategorii i řádek N34
+        # místo dřívějšího chybného "Rezervní 1". Protiúčet je deterministický
+        # signál bez ohledu na pořadí slov ve štítku.
+        for protiucet in ("123-1562900267", "2330257"):
+            with self.subTest(protiucet=protiucet):
+                rows = [{"Číslo protiúčtu": protiucet, "Poznámka": ""}]
+                aplikuj_deterministickou_kategorizaci(rows)
+                self.assertEqual(rows[0].get("Kategorie"), "Pojištění nemovitosti")
+                self.assertEqual(rows[0].get("Jistota kategorie"), 100)
+        self.assertEqual(MAPOVANI_NA_FORMULAR["Pojištění nemovitosti"], "N34")
+        # Pojištění vozidel zůstává oddělené na N48.
+        self.assertEqual(MAPOVANI_NA_FORMULAR["Pojištění"], "N48")
+
+    def test_rb_rd_has_closed_category_list_across_both_filenames(self):
+        # Účet RD Raiffeisen (4877715) má uzavřený seznam 6 kategorií napříč
+        # oběma směry, rozpoznaný z obou variant názvu souboru ("RB RD"/"RD RB").
+        ocekavane = ["Airbnb", "Úrok", "DPH", "A43", "B53", "Převod"]
+        for soubor in ("09-2026 RB RD.xlsx", "RD RB.xlsx", "RD RB .xlsx"):
+            with self.subTest(soubor=soubor):
+                self.assertEqual(omezene_kategorie_pro_soubor(soubor), ocekavane)
+
+    def test_rb_rd_interest_text_rewrites_to_urok_only_on_that_account(self):
+        # "Úrok MM/YYYY" na RB-RD → Úrok; stejné slovo na MONETA výdajovém
+        # účtu se nesmí dotknout (jinak by přebilo Splátku před SPLATKY_UVERU).
+        rb = [{"Poznámka": "Úrok 03/2026", "Kategorie": "Neurčeno"}]
+        aplikuj_urok_rb_rd(rb, "RB RD.xlsx")
+        self.assertEqual(rb[0]["Kategorie"], "Úrok")
+        self.assertEqual(rb[0]["Jistota kategorie"], 100)
+
+        moneta = [{"Poznámka": "převod na splátku a úrok", "Kategorie": "Splátka"}]
+        aplikuj_urok_rb_rd(moneta, "RD Výdajový 1.xlsx")
+        self.assertEqual(moneta[0]["Kategorie"], "Splátka")
+
+    def test_rb_rd_building_and_dph_signals_are_deterministic(self):
+        # A43 (smlouva 1694/25/021) a B53 (3699/24/021) z textu inkasa, DPH
+        # z protiúčtu 705-77628621 – vše v povoleném seznamu RB-RD.
+        omezene = omezene_kategorie_pro_soubor("RB RD.xlsx")
+        rows = [
+            {"Název protiúčtu": "772022 INKASO 1694/25/021/SME/PRP", "Objem": "-36793,22"},
+            {"Název protiúčtu": "771619 INKASO 3699/24/021/SME/PRP", "Objem": "-27607,3"},
+            {"Číslo protiúčtu": "705-77628621/0710", "Objem": "-109526"},
+        ]
+        aplikuj_deterministickou_kategorizaci(rows, omezene)
+        self.assertEqual([r.get("Kategorie") for r in rows], ["A43", "B53", "DPH"])
+        self.assertEqual(MAPOVANI_NA_FORMULAR["DPH"], {"+": "P17", "-": "N19"})
+
     def test_daktela_removed_from_ostatni_sluzby(self):
         # Protiúčet Daktely se nesmí zároveň hlásit k "Ostatní služby",
         # jinak by deterministika měla dvě kategorie a signál by zahodila.
@@ -189,6 +239,23 @@ class TransactionValueTypeTests(unittest.TestCase):
         self.assertEqual(
             [row.get("Kategorie") for row in pokladna],
             ["Úklid", "Úklid"],
+        )
+        self.assertIsNone(banka[0].get("Kategorie"))
+
+    def test_bara_pokorna_is_receptionist_on_pokladna(self):
+        # Bára Pokorná je recepční, ne úklid (rozhodnutí uživatele 12/2026).
+        pokladna = [
+            {"Poznámka": "Výplata Pokorná Bára"},
+            {"Poznámka": "Bára výplata"},
+        ]
+        banka = [{"Poznámka": "Výplata Pokorná Bára"}]
+
+        aplikuj_jmena_pokladna(pokladna, "Pokladna")
+        aplikuj_jmena_pokladna(banka, "RD Group s.r.o.")
+
+        self.assertEqual(
+            [row.get("Kategorie") for row in pokladna],
+            ["Recepční", "Recepční"],
         )
         self.assertIsNone(banka[0].get("Kategorie"))
 
@@ -258,6 +325,42 @@ class TransactionValueTypeTests(unittest.TestCase):
             self.assertEqual(rows[0].get("Kategorie"), "Snídaně Příjem")
             aplikuj_interni_prevod(rows)
             self.assertEqual(rows[0].get("Kategorie"), "Snídaně Příjem")
+
+    def test_refund_compensation_text_marker_is_vratka(self):
+        # Rozhodnutí uživatele (12/2026): popis "refund"/"compensation" v textu
+        # transakce je vždy "Vratka" (case-insensitive, podřetězec).
+        for pozn in ("Booking refund", "COMPENSATION guest", "Partial Refund"):
+            rows = [{"Poznámka": pozn}]
+            aplikuj_deterministickou_kategorizaci(rows)
+            self.assertEqual(rows[0].get("Kategorie"), "Vratka", pozn)
+            self.assertEqual(rows[0].get("Jistota kategorie"), 100)
+
+    def test_meta_facebk_merchant_maps_to_meta_row_n78(self):
+        # Rozhodnutí uživatele (12/2026): karetní platba "FACEBK" (bez
+        # protiúčtu) je vždy "META" → řádek N78.
+        for pozn in (
+            "Nákup: FACEBK *EUT54DJ3R4, 4 GRAND CANAL SQUARE, DUBLIN 2, IRL",
+            "Nákup: META PLATFORMS, DUBLIN, IRL",
+            "Platba Facebook reklama",
+            "FB ADS",
+        ):
+            rows = [{"Poznámka": pozn, "Objem": "-13.19"}]
+            aplikuj_vzdy_dodavatel(rows)
+            self.assertEqual(rows[0]["Kategorie"], "META", pozn)
+        self.assertEqual(MAPOVANI_NA_FORMULAR["META"], "N78")
+
+        # "meta" samotné (metal/kompletace apod.) se NESMÍ chytit jako META.
+        jine = [{"Poznámka": "Nákup kovových dílů - kompletace", "Objem": "-500"}]
+        aplikuj_vzdy_dodavatel(jine)
+        self.assertNotEqual(jine[0].get("Kategorie"), "META")
+
+    def test_netflix_text_marker_is_netflix_spotify(self):
+        # Rozhodnutí uživatele (12/2026): text "netflix" → "Netflix a Spotify".
+        for pozn in ("Netflix", "NETFLIX.COM", "platba netflix"):
+            rows = [{"Poznámka": pozn}]
+            aplikuj_deterministickou_kategorizaci(rows)
+            self.assertEqual(rows[0].get("Kategorie"), "Netflix a Spotify", pozn)
+            self.assertEqual(rows[0].get("Jistota kategorie"), 100)
 
 
 if __name__ == "__main__":

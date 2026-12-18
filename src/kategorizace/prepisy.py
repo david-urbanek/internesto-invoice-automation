@@ -76,6 +76,7 @@ from .config import (
     UCET_NESTY_OSTATNI,
     UCET_NESTY_PRIJMOVY,
     UCET_RD_PRIJMOVY,
+    UCET_RD_RB,
     UCET_TMOBILE,
     VYJIMKY_VZDY_DODAVATEL,
     VZDY_DODAVATEL_KATEGORIE,
@@ -350,6 +351,38 @@ def aplikuj_prostory_nesty_prijmovy(
                 f"'prostor' (nájem prostor sloužících podnikání)."
             ).strip()
 
+    return transakce
+
+
+def aplikuj_urok_rb_rd(transakce: list[dict], nazev_souboru: str) -> list[dict]:
+    """
+    Na účtu RD Raiffeisen (UCET_RD_RB, soubory "RB RD"/"RD RB") je každá
+    transakce se slovem "úrok" v Poznámce/Zprávě bankovní úrok z úvěru →
+    kategorie "Úrok" (ground truth: štítky "Úrok MM/YYYY"). Scoped schválně
+    na tenhle účet: globální textový marker "úrok" (VZDY_TEXT_KATEGORIE) by
+    chybně chytil i MONETA splátky ("převod na splátku a úrok"), které se
+    kategorizují až přes SPLATKY_UVERU – proto per účet, ne globálně.
+
+    Dvě klíčová slova kvůli dvěma variantám názvu souboru ("RB RD" i "RD RB").
+    """
+    if not (
+        _soubor_patri_uctu(nazev_souboru, UCET_RD_RB, "rb rd")
+        or _soubor_patri_uctu(nazev_souboru, UCET_RD_RB, "rd rb")
+    ):
+        return transakce
+
+    for t in transakce:
+        if "úrok" not in _text_transakce(t):
+            continue
+        if t.get("Kategorie") == "Úrok":
+            continue
+        puvodni = t.get("Kategorie")
+        t["Kategorie"] = "Úrok"
+        t["Jistota kategorie"] = 100
+        t["Poznamka"] = (
+            f"Přepsáno z '{puvodni}' na 'Úrok' – účet RD Raiffeisen, "
+            f"text obsahuje 'úrok' (bankovní úrok z úvěru)."
+        )
     return transakce
 
 

@@ -61,16 +61,22 @@ Ojedinělá transakce v datech, nesedí do žádné z rozpadlých kategorií
 Nutné vědět před nasazením Apps Scriptu, aby se nezačalo upravovat
 odpojenou kopii `.xlsx` v repu místo živého souboru na Drive.
 
-## 8. `Pojištění` → `N48` (auto) potvrzeno, nemovitost chybí
+## 8. `Pojištění` → `N48` (auto) i `Pojištění nemovitosti` → `N34` — vyřešeno
 
-Vyřešeno: ověřeno v eval datasetu, všech 19 historických výskytů má
-protiúčet `4503502` a štítek "Pojištění Taigo"/"Pojištění Arteon" (auta) —
-kategorie tedy míří na `N48` "Pojištění auto". Druhý deklarovaný protiúčet
-v configu (`40002-50404011`, možná nemovitostní pojistka) se v 5 měsících
-dat ani jednou neobjevil. Otázka: platí se pojištění nemovitosti vůbec
-z účtu, který skript vidí? Pokud ano, bude potřeba nová kategorie — pozor,
-řádek 34 "Pojištění nemovitosti" je sloučený s řádkem 33 (`N33`), takže by
-nová kategorie musela mířit tam, ne na vlastní řádek.
+Auto: ověřeno v eval datasetu, všech 19 historických výskytů má protiúčet
+`4503502` a štítek "Pojištění Taigo"/"Pojištění Arteon" — `Pojištění` míří
+na `N48` "Pojištění auto".
+
+Nemovitost (rozhodnutí uživatele 12/2026): existuje — Direct pojišťovna,
+objekty A43/B53, protiúčty `123-1562900267` / `2330257` (banka 100), štítek
+"Direct pojisteni A43/B53". Historicky chybně značeno jako `Rezervní 1`.
+Zavedena samostatná kategorie `Pojištění nemovitosti` → řádek `N34` v živém
+formuláři (`config.py`, `KATEGORIE` + `MAPOVANI_NA_FORMULAR`). Deklarovaný
+protiúčet `40002-50404011` se v datech dál neobjevil a zůstává u `Pojištění`.
+
+Pozn.: v `.xlsx` šabloně v repu je řádek 34 sloučený do buňky na řádku 33
+(`N33`); cíl `N34` platí pro živý Sheet, kde je řádek samostatný — ověřit
+při nasazení Apps Scriptu (viz otázka #7).
 
 ## 9. `Splátka` → N42 "Splátky Moneta", ale co N43 "Splátky Raiffeisen"?
 

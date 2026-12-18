@@ -271,12 +271,14 @@ KATEGORIE = [
     },
     {
         "nazev": "DPH",
-        "popis": "Platba DPH finančnímu úřadu (RD i Nesty). Bez dokladu.",
+        "popis": "Platba DPH finančnímu úřadu (RD i Nesty). Bez dokladu. "
+                 "Na účtu RD Raiffeisen (4877715) chodí na protiúčet "
+                 "705-77628621 s variabilním symbolem 4877713.",
         "dodavatele": [],
         # 2203097403 odstraněn – platby na Premier Fond jsou VŽDY "Převod"
         # (rozhodnutí uživatele 07/2026, viz UCET_VZDY_KATEGORIE)
         "protiucty": ["705-77628621"],
-        "klicova_slova": ["DPH"],
+        "klicova_slova": ["DPH", "4877713"],
     },
 
     # =======================================================================
@@ -343,6 +345,16 @@ KATEGORIE = [
         "popis": "Pojištění vozidel (Arteon/Taigo) a Kooperativa. Dle FA.",
         "dodavatele": ["Kooperativa", "Pojištění Arteon", "Pojištění Taigo"],
         "protiucty": ["4503502", "40002-50404011"],
+    },
+    {
+        "nazev": "Pojištění nemovitosti",
+        "popis": ("Pojištění nemovitostí (Direct pojišťovna) – objekty A43/B53. "
+                  "Dle FA. Protiúčet je deterministický signál, štítek "
+                  "'Direct pojisteni A43/B53' ho jen potvrzuje. Rozhodnutí "
+                  "uživatele (12/2026): dřív chybně spadalo pod 'Rezervní 1'."),
+        "dodavatele": ["Direct"],
+        "protiucty": ["123-1562900267", "2330257"],
+        "klicova_slova": ["Direct pojisteni", "pojisteni Direct", "Direct pojisteni B53", "Direct pojisteni B43"],
     },
 
     # =======================================================================
@@ -603,6 +615,15 @@ KATEGORIE = [
         "dodavatele": ["SILMET", "ZEROGAS", "CS Silmet"],
         "protiucty": [],
         "klicova_slova": [],
+    },
+    {
+        "nazev": "META",
+        "popis": "Reklama Meta/Facebook (Facebook Ads). Karetní platby bez "
+                 "protiúčtu – pozná se podle textu 'FACEBK' v Poznámce/Zprávě "
+                 "(např. 'Nákup: FACEBK *EUT54DJ3R4 ... DUBLIN ... IRL').",
+        "dodavatele": ["Meta", "Facebook"],
+        "protiucty": [],
+        "klicova_slova": ["FACEBK", "Facebook", "Meta"],
     },
 ]
 
@@ -881,6 +902,13 @@ JIDLO_PODLE_PROVEDL: dict[str, str] = {
 # Každý záznam má buď:
 #   "kategorie"  – uzavřený POVOLOVACÍ seznam, AI smí vybrat jen z něj
 #   "vyloucene"  – VYLUČOVACÍ seznam, AI smí vybrat cokoliv KROMĚ těchto
+#
+# Rozhodnutí uživatele (12/2026): na účtu RD Raiffeisen (UCET_RD_RB = 4877715,
+# soubory "RB RD"/"RD RB") chodí jen těchto 6 kategorií napříč oběma směry
+# (příjem Airbnb i výdaje/úvěr). Uzavřený seznam musí pokrýt obě složky –
+# folder-split by jinak nabídl buď jen příjmové, nebo jen výdajové kategorie
+# a druhá strana účtu by vypadla.
+_RB_RD_KATEGORIE = ["Airbnb", "Úrok", "DPH", "A43", "B53", "Převod"]
 OMEZENE_KATEGORIE_PODLE_UCTU: dict[str, dict] = {
     # Rozhodnutí uživatele (08/2026): na příjmových účtech Casa a Nesty
     # nechodí historicky nic jiného než platby za ubytování mimo OTA kanály.
@@ -951,6 +979,17 @@ OMEZENE_KATEGORIE_PODLE_UCTU: dict[str, dict] = {
         # (670100-2200894925), ne na sdílenou pokladnu s personálem.
         "vyloucene": ["Výdaje majitele"],
     },
+    # Účet RD Raiffeisen – dvě položky kvůli dvěma variantám názvu souboru
+    # ("RB RD" i "RD RB"); _soubor_patri_uctu porovnává jen jedno klíčové
+    # slovo, takže obě pořadí potřebují vlastní záznam se stejným seznamem.
+    "RB_RD": {
+        "klicove_slovo": "rb rd",
+        "kategorie": _RB_RD_KATEGORIE,
+    },
+    "RD_RB": {
+        "klicove_slovo": "rd rb",
+        "kategorie": _RB_RD_KATEGORIE,
+    },
 }
 
 # ---------------------------------------------------------------------------
@@ -964,6 +1003,10 @@ OMEZENE_KATEGORIE_PODLE_UCTU: dict[str, dict] = {
 UCET_RD_PRIJMOVY = "2200973033"
 KLICOVA_SLOVA_KOTLARSKA_RD_PRIJMOVY: list[str] = ["pronajem bytu"]
 UCET_NESTY_PRIJMOVY = "2301240402"
+# Účet RD Group | Příjmový / úvěrový (Raiffeisen 5500), soubory "RB RD"/"RD RB".
+# Nese příjem Airbnb i výdaje/úvěr (A43/B53/DPH/úroky) – viz OMEZENE_KATEGORIE
+# a aplikuj_urok_rb_rd v prepisy.py.
+UCET_RD_RB = "4877715"
 # Účty firmy RD Group (z FIREMNI_UCTY) – signál pro aplikuj_prostory_nesty_prijmovy:
 # příchozí platba na Nesty Příjmový z RD účtu + text "prostor" = Prostory Příjem.
 RD_UCTY: set[str] = {u for u, label in FIREMNI_UCTY.items() if label.startswith("RD Group")}
@@ -991,6 +1034,9 @@ POKLADNA_JMENA_KATEGORIE: dict[str, str] = {
     "nemcova": "Úklid",
     "hoskova": "Úklid",
     "petr": "Recepční",
+    # Bára Pokorná je recepční, ne úklid (rozhodnutí uživatele 12/2026).
+    "pokorna": "Recepční",
+    "bara": "Recepční",
 }
 
 # ---------------------------------------------------------------------------
@@ -1025,6 +1071,12 @@ VZDY_TEXT_KATEGORIE: dict[str, str] = {
     "3699/24/021": "B53",   # úvěrová smlouva jednotky
     "comgate": "Převod",    # identifikační platby ±1 Kč a jejich vratky
     "dobr0": "Vratka",      # čísla dobropisů z pokladny ("Platba dokladu č. 2026DOBR0471")
+    # Rozhodnutí uživatele (12/2026): popis "refund"/"compensation" (typicky
+    # Booking/Airbnb vratky a kompenzace) je vždy "Vratka".
+    "refund": "Vratka",
+    "compensation": "Vratka",
+    # Rozhodnutí uživatele (12/2026): text "netflix" je vždy "Netflix a Spotify".
+    "netflix": "Netflix a Spotify",
 }
 
 # ---------------------------------------------------------------------------
@@ -1057,6 +1109,13 @@ VZDY_DODAVATEL_KATEGORIE: dict[str, str] = {
     "alza": "Dekorace",
     "silmet": "Benzín",
     "zerogas": "Benzín",
+    # Rozhodnutí uživatele (12/2026): karetní platby Meta/Facebook (bez
+    # protiúčtu) jsou vždy reklama Meta. Pokrývá varianty zápisu merchantu;
+    # "meta" samotné schválně NENÍ (chytalo by "metal", "kompletace"…).
+    "facebk": "META",
+    "facebook": "META",
+    "meta platforms": "META",
+    "fb ads": "META",
     # Nestlé automat "Mezi vodami" – doplňky do apartmánů, ne jídlo
     # (schválená historie: 7/7 Dekorace)
     "nestle": "Dekorace",
@@ -1102,10 +1161,13 @@ MAPOVANI_NA_FORMULAR: dict[str, str | dict | None] = {
     # Nový příjmový řádek P18 "Snídaně" (10/2026): příjmová strana snídaní,
     # protějšek výdajové "Snídaně Výdaj" (N59).
     "Snídaně Příjem": "P18",
-    # Prostory Příjem sdílí řádek P4 s "Ostatní ubytování CZK" (10/2026):
-    # příjmová strana nájmu prostor; rozhodne AI podle Poznámky, přežívá
-    # interní-převod/výchozí přepis přes KATEGORIE_PREZIJI_INTERNI_PREVOD.
-    "Prostory Příjem": "P4",
+    # Rozhodnutí uživatele (12/2026): Prostory Příjem dostává vlastní příjmový
+    # řádek P19 (dřív sdílel P4 s "Ostatní ubytování CZK"). Příjmová strana
+    # nájmu prostor; rozhodne AI podle Poznámky / aplikuj_prostory_nesty_prijmovy,
+    # přežívá interní-převod/výchozí přepis přes KATEGORIE_PREZIJI_INTERNI_PREVOD.
+    # POZOR: P19 musí existovat jako příjmové ID ve živém formuláři – řádek 19
+    # byl historicky první výdajový řádek (N19), viz komentář k číslování výš.
+    "Prostory Příjem": "P19",
     # Rozhodnutí uživatele (08/2026): "Mamka nájem" (soukromá platba od
     # Michaely Dančové, ne příjem firmy) nemá ve formuláři protějšek vůbec.
     "Mamka nájem": None,
@@ -1113,16 +1175,16 @@ MAPOVANI_NA_FORMULAR: dict[str, str | dict | None] = {
     # Rozhodnutí uživatele (08/2026): "Zvláštní výdaj" nemá ve formuláři
     # protějšek vůbec, ani jako příjem, ani jako výdaj.
     "Zvláštní výdaj": None,
-    # Ověřeno v eval datasetu: všech 19 historických výskytů má protiúčet
-    # 4503502 a štítek "Pojištění Taigo"/"Pojištění Arteon" (auta) – druhý
-    # deklarovaný protiúčet (40002-50404011, možná nemovitost) se v 5
-    # měsících dat ani jednou neobjevil. Dokud se neobjeví skutečná
-    # transakce nemovitostního pojištění, kategorie je fakticky jen auto.
-    # TODO klient: pokud 40002-50404011 skutečně chodí, potřeba nová
-    # kategorie pro nemovitost – ale POZOR, N34 "Pojištění nemovitosti" je
-    # sloučené s N33 (viz komentář níže), takže by musela mířit tam, ne na
-    # vlastní řádek.
+    # "Pojištění" = jen pojištění vozidel: všech 19 historických výskytů má
+    # protiúčet 4503502 a štítek "Pojištění Taigo"/"Pojištění Arteon" → N48.
     "Pojištění": "N48",
+    # Rozhodnutí uživatele (12/2026): pojištění nemovitostí (Direct pojišťovna,
+    # objekty A43/B53, protiúčty 123-1562900267 / 2330257, dřív chybně
+    # "Rezervní 1") má vlastní kategorii a míří na řádek N34 "Pojištění
+    # nemovitosti" v živém formuláři. POZN.: v .xlsx šabloně v repu je řádek 34
+    # sloučený do buňky na řádku 33 (viz komentář níž u Parkování); cíl N34
+    # platí pro živý Sheet, kde je řádek samostatný.
+    "Pojištění nemovitosti": "N34",
 
     # --- Výdaje: provize a systémy ----------------------------------------
     "Výdaj Booking": "N22",
@@ -1135,15 +1197,16 @@ MAPOVANI_NA_FORMULAR: dict[str, str | dict | None] = {
     "A63": "N28", "A73": "N28",
     "A82": "N29",
     "B53": "N32", "A43": "N32",  # TODO klient: A43 možná patří i na N28
-    # Řádky 33-38 (Parkování/Pojištění nemovitosti/Vzdělávání+reprezentace/
-    # Nemoc/Ubytovací poplatky/Ostatní poplatky) jsou ve formuláři sloučené
-    # do JEDNÉ datové buňky na řádku 33 (ověřeno: ws.merged_cells,
-    # C33:O38 sloučeno na všech 4 listech entit) – všechny čtyři kategorie
-    # proto míří na stejné ID N33, ne na svoje "vlastní" řádky.
-    "Parkování": "N33",
-    "Reprezentace": "N33",  # sloučená buňka, ne vlastní N35 (viz komentář výš)
-    "Ubytovací poplatky": "N33",  # sloučená buňka, ne vlastní N37
-    "Poplatek": "N33",  # sloučená buňka, ne vlastní N38
+    # Řádky 33-38 jsou v .xlsx šabloně vizuálně sloučené do jedné buňky
+    # (C33:O38), ale živý Google Sheet (napojení přes INDEX/MATCH podle ID
+    # sloupce C) má každý řádek samostatný – mapujeme proto na skutečné ID,
+    # ne na sběrné N33 (stejný případ jako "Pojištění nemovitosti" → N34).
+    "Parkování": "N33",  # řádek 33 je přímo "Parkování"
+    # Rozhodnutí uživatele (12/2026): Reprezentace (dárky/pohoštění) patří na
+    # řádek 72 "Osobní + dárky", ne na sběrný N33 (dřív chybně).
+    "Reprezentace": "N72",
+    "Ubytovací poplatky": "N37",  # řádek 37 "Ubytovací a rekreační poplatky"
+    "Poplatek": "N38",  # řádek 38 "Ostatní poplatky + DPPO + Havárie + Popelnice"
     "Arteon": "N39",
     "Benzín": "N40",
     "Výdaje majitele": "N41",
@@ -1173,6 +1236,11 @@ MAPOVANI_NA_FORMULAR: dict[str, str | dict | None] = {
     "Prádelna": "N68",
     "Ostatní služby": "N70",
     "Netflix a Spotify": "N71",
+    # Rozhodnutí uživatele (12/2026): nová kategorie "META" (reklama Meta/
+    # Facebook) na nový výdajový řádek N78. POZOR: N78 musí existovat jako
+    # výdajové ID v živém formuláři (řádky 74–78 byly původně souhrnné CELKEM,
+    # N74–N77 už dřív přepsány na reálné kategorie – viz komentář níž).
+    "META": "N78",
 
     # --- Výdaje: samostatné dodavatelské služby, vlastní řádek (10/2026) ---
     # Rozhodnutí uživatele (10/2026): odštěpeno ze sběrných kategorií na
