@@ -173,7 +173,7 @@ Skript to sám nerozhodne, protože tu informaci nemá.
 
 | Kategorie | Řádky | Jak to řešit |
 |---|---|---|
-| `Pojištění` | 34 nemovitost / 48 auto | rozdělit na 2 kategorie v configu — dodavatel a protiúčet to odliší |
+| `Pojištění` + `Pojištění nemovitosti` | 48 auto / 34 nemovitost | **hotovo (12/2026):** rozděleno na 2 kategorie — `Pojištění`→N48 (protiúčet 4503502), `Pojištění nemovitosti`→N34 (Direct, protiúčty 123-1562900267 / 2330257) |
 | `Splátka`, `Úrok` | 42 Moneta / 43 Raiffeisen | `SPLATKY_UVERU` (`config.py:788`) už banky rozlišuje, jde z toho odvodit |
 | `DPH` | 17 PLUS / 19 MÍNUS | podle znaménka `Objem` — řeší se až v Apps Scriptu |
 | `Zvláštní výdaj` | 18 PLUS / 20 MÍNUS | totéž |

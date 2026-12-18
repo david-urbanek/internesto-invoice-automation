@@ -27,6 +27,7 @@ from .prepisy import (
     aplikuj_prevod_zpetna_platba,
     aplikuj_radek_formulare,
     aplikuj_telefony_nejvyssi_castka,
+    aplikuj_urok_rb_rd,
     aplikuj_vychozi_kategorii_ucet,
     aplikuj_vzdy_dodavatel,
     omezene_kategorie_pro_soubor,
@@ -118,6 +119,7 @@ def zpracuj_job_core(
         transakce, faktury, client, firma_index=firma_index, omezene_kategorie=omezene_kategorie,
     )
     transakce = aplikuj_interni_prevod(transakce)
+    transakce = aplikuj_urok_rb_rd(transakce, job["vstup"])
     transakce = aplikuj_kotlarska_pronajem_bytu(transakce, job["vstup"], firma_nazev)
     transakce = aplikuj_prostory_nesty_prijmovy(transakce, job["vstup"], firma_nazev)
     transakce = aplikuj_jidlo_podle_provedl(transakce, job["vstup"], firma_nazev)
